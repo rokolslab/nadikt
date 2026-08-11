@@ -105,6 +105,17 @@ python -m nadikt.presentation.cli.windows_dictation_slice --inventory <private-i
 Git, logs, stdout или acceptance notes. Пока Windows UIA/clipboard/input facades
 не подключены в controlled host, production adapters fail closed.
 
+Acceptance package preflight выполняется до любого ASR SDK import/load. Private
+`local_inventory` должен содержать `trusted_index_id`, non-placeholder
+`trusted_index_sha256`, per-entry `candidate_id`/`backend`, относительный
+`package_path`, относительный `manifest_relative_path` и expected sidecar
+`manifest_sha256`. Для current faster-whisper acceptance package sidecar format
+`ctranslate2-directory` обязательны роли `ctranslate2_weights`,
+`ctranslate2_config`, `tokenizer` и `vocabulary`; для GigaAM cache-style package
+обязательны `gigaam_checkpoint` и `gigaam_tokenizer`, а required tools вроде
+controlled `ffmpeg` указываются относительным путём внутри package root, не через
+ambient `PATH`.
+
 ## Что Не Запускать Без Подготовки
 
 Manual CLI и clipboard racer предназначены для контролируемого experiment, а

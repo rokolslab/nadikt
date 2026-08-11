@@ -32,8 +32,13 @@ SUPPORTED_NADIKT_VERSION_PREFIXES = ("0.x", "0.x-prototype")
 ALLOWED_BACKENDS = {backend.value for backend in AsrBackend}
 PLACEHOLDER_SHA256_VALUES = {"0" * 64, "f" * 64}
 GIGAAM_REQUIRED_ROLES = {"gigaam_checkpoint", "gigaam_tokenizer"}
+CTRANSLATE2_REQUIRED_ROLES = {"ctranslate2_weights", "ctranslate2_config", "tokenizer", "vocabulary"}
 FORMAT_ROLES = {
-    "ctranslate2-directory": {"ctranslate2_weights", "ctranslate2_config", "tokenizer", "vocabulary"},
+    "ctranslate2-directory": CTRANSLATE2_REQUIRED_ROLES,
+    "gigaam-cache-style": GIGAAM_REQUIRED_ROLES,
+}
+REQUIRED_ROLES = {
+    "ctranslate2-directory": CTRANSLATE2_REQUIRED_ROLES,
     "gigaam-cache-style": GIGAAM_REQUIRED_ROLES,
 }
 
@@ -144,6 +149,7 @@ def validate_model_package_binding(
                 backend.value,
             )
         )
+    _validate_inventory_trust_anchor(inventory, package_id, candidate_id, backend.value)
     entries = inventory.get("packages")
     if not isinstance(entries, list):
         _raise(ModelPackageValidationFailure(ModelPackageValidationFailureCode.INVALID_INVENTORY, "inventory"))
@@ -302,8 +308,9 @@ def _validate_critical_files(
         if actual_sha256 != expected_sha256:
             _raise(_failure(ModelPackageValidationFailureCode.CHECKSUM_MISMATCH, "critical_files", package_id, candidate_id, backend, tuple(prefixes)))
 
-    if backend == AsrBackend.GIGAAM.value and not GIGAAM_REQUIRED_ROLES.issubset(seen_roles):
-        _raise(_failure(ModelPackageValidationFailureCode.MISSING_CRITICAL_FILE, "gigaam_required_files", package_id, candidate_id, backend, tuple(prefixes)))
+    required_roles = REQUIRED_ROLES.get(package_format, set())
+    if not required_roles.issubset(seen_roles):
+        _raise(_failure(ModelPackageValidationFailureCode.MISSING_CRITICAL_FILE, "required_files", package_id, candidate_id, backend, tuple(prefixes)))
     return tuple(prefixes)
 
 
@@ -328,6 +335,15 @@ def _validate_required_tools(
         path = (package_root / relative_path).resolve(strict=False)
         if not _is_relative_to(path, package_root) or not path.is_file():
             _raise(_failure(ModelPackageValidationFailureCode.REQUIRED_TOOL_MISSING, "required_tools", package_id, candidate_id, backend))
+
+
+def _validate_inventory_trust_anchor(inventory: Mapping[str, Any], package_id: str, candidate_id: str, backend: str) -> None:
+    if inventory.get("manifest_kind") != "local_inventory":
+        _raise(_failure(ModelPackageValidationFailureCode.INVALID_INVENTORY, "inventory_trust", package_id, candidate_id, backend))
+    trusted_index_id = _string_field(inventory, "trusted_index_id")
+    trusted_index_sha256 = _string_field(inventory, "trusted_index_sha256").lower()
+    if not trusted_index_id or not _is_valid_sha256(trusted_index_sha256) or trusted_index_sha256 in PLACEHOLDER_SHA256_VALUES:
+        _raise(_failure(ModelPackageValidationFailureCode.INVALID_INVENTORY, "inventory_trust", package_id, candidate_id, backend))
 
 
 def _capabilities(manifest: Mapping[str, Any]) -> AsrCapabilities:

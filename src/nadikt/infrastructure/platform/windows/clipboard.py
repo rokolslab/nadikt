@@ -73,7 +73,7 @@ class WindowsClipboardTransactionAdapter(ClipboardTransactionPort):
             return ClipboardTransactionResult(ClipboardOutcomeCode.CLIPBOARD_UNSAFE)
         if not self._facade.place_unicode_text(text):
             return ClipboardTransactionResult(ClipboardOutcomeCode.CLIPBOARD_UNSAFE)
-        snapshot_id = uuid.uuid4().hex
+        snapshot_id = snapshot.sequence_id or uuid.uuid4().hex
         self._snapshots[snapshot_id] = snapshot
         result_snapshot = ClipboardSnapshot(snapshot_id, snapshot.format_count, snapshot.has_private_or_delayed_formats)
         LOGGER.debug(

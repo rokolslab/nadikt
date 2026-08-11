@@ -48,9 +48,9 @@ Immutable package metadata lives in `model_package_manifest.example.json`; real 
 | `manifest_relative_path` | Sidecar manifest path inside the same controlled root |
 | `manifest_sha256` | Expected sidecar digest from installer index or verified release index |
 
-Real `local_inventory` manifests additionally require `trusted_index_id`, `trusted_index_sha256`, and per-entry `candidate_id`/`backend` so inventory and sidecar metadata are bound before any package root is used.
+Real `local_inventory` manifests additionally require `trusted_index_id`, non-placeholder `trusted_index_sha256`, and per-entry `candidate_id`/`backend` so inventory and sidecar metadata are bound before any package root is used.
 
-`model_package_manifest.v1` additionally requires backend, candidate/model revisions, package format, Nadikt/backend compatibility, rights statuses, capabilities, inference defaults, licenses/notices and critical files with `relative_path`, `sha256`, `size_bytes` and approved `role` for that package format.
+`model_package_manifest.v1` additionally requires backend, candidate/model revisions, package format, Nadikt/backend compatibility, rights statuses, capabilities, inference defaults, licenses/notices and critical files with `relative_path`, `sha256`, `size_bytes` and approved `role` for that package format. `ctranslate2-directory` packages must include all four roles: `ctranslate2_weights`, `ctranslate2_config`, `tokenizer` and `vocabulary`; `gigaam-cache-style` packages must include `gigaam_checkpoint` and `gigaam_tokenizer`.
 
 ## Failure Outcomes
 
@@ -63,6 +63,7 @@ Real `local_inventory` manifests additionally require `trusted_index_id`, `trust
 | `invalid_file_role` | Critical file role is not allowed for package format |
 | `checksum_mismatch` | Critical file hash differs from manifest |
 | `missing_critical_file` | Manifest references a required file that is absent |
+| `invalid_inventory` | Real inventory is malformed or lacks a verified trust anchor |
 | `incompatible_backend` | Backend/package does not match runner contract |
 | `license_not_verified` | Package cannot advance to MVP packaging gate |
 
@@ -95,7 +96,12 @@ must pass only `<controlled-model-root>/inventory.json`; they must not pass Hub
 IDs such as `small` or repository names as model input.
 
 The sidecar manifest must include full SHA-256 and `size_bytes` for every
-critical file, `local_evaluation=approved`, and separate `review_required`
+critical file, including `model.bin`, `config.json`, `tokenizer.json` and
+`vocabulary.txt` for the current faster-whisper acceptance package layout.
+The inventory must include a safe `trusted_index_id`, a non-placeholder
+`trusted_index_sha256`, per-entry `candidate_id`, per-entry `backend`, package
+relative path, sidecar relative path and the expected sidecar SHA-256. The
+sidecar must include `local_evaluation=approved` and separate `review_required`
 statuses for redistribution, bundling and installer download until legal review
 approves them. After manifest/inventory validation, make the package tree
 read-only for measured runs and keep any writable cache outside the package
