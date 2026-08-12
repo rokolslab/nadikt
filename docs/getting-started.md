@@ -98,7 +98,15 @@ validated local model binding. Команда требует private inventory/m
 non-scored warm-up audio вне Git:
 
 ```powershell
-python -m nadikt.presentation.cli.windows_dictation_slice --inventory <private-inventory> --package-id <package-id> --candidate-id <candidate-id> --backend faster-whisper --warm-up-audio-file <private-warmup-wav>
+NADIKT_LOG_LEVEL=DEBUG `
+NADIKT_ENABLE_REAL_WINDOWS_FACADES=1 `
+python -m nadikt.presentation.cli.windows_dictation_slice `
+  --inventory <private-inventory> `
+  --package-id <package-id> `
+  --candidate-id <candidate-id> `
+  --backend faster-whisper `
+  --warm-up-audio-file <private-warmup-wav> `
+  --enable-real-windows-facades
 ```
 
 Пути в примере являются placeholders: реальные private paths не фиксируются в
@@ -115,6 +123,17 @@ Acceptance package preflight выполняется до любого ASR SDK im
 обязательны `gigaam_checkpoint` и `gigaam_tokenizer`, а required tools вроде
 controlled `ffmpeg` указываются относительным путём внутри package root, не через
 ambient `PATH`.
+
+Baseline manual procedure:
+
+1. Open an isolated Notepad window with an empty normal text field.
+2. Ensure the intended field has keyboard focus and no modifier keys are pressed.
+3. Run the command above from the Windows host, not WSL.
+4. Dictate one short controlled phrase; do not copy transcript text into Git.
+5. Copy only JSON status fields allowed by the acceptance matrix: `status`, `outcome_code`, `pipeline_status`, `pending_clipboard_restore`, package/backend IDs, `audio_level_status`, `segment_count`, `retained_result` and `retained_text_chars`.
+6. If prompted for clipboard settlement, choose `restore_original` or `discard_original` and record only that operator decision code.
+
+Failure triage uses boundary names only: `target`, `clipboard`, `input`, `audio`, `asr_package` or `asr_load`. Do not include transcript text, audio paths, clipboard contents, private inventory paths, model roots, usernames, window titles, process names, filenames, handles or PIDs in logs, stdout captures or evidence.
 
 ## Что Не Запускать Без Подготовки
 

@@ -39,6 +39,26 @@ Manual acceptance для минимального Windows dictation slice вед
 `docs/research/windows_dictation_slice_acceptance.md`. Строки `NOT RUN` являются
 blocker status, а не pass.
 
+Controlled Windows dictation prerequisites are opt-in and safe by default:
+
+```powershell
+python3 -m unittest tests.windows.test_windows_dictation_slice_opt_in
+```
+
+With `NADIKT_WINDOWS_SLICE_TESTS=1`, the test module checks required private configuration names, Windows platform, optional imports and local model package preflight. A full/manual dictation composition probe requires the second flag `NADIKT_WINDOWS_SLICE_REAL_RUN=1`; do not set it outside an isolated acceptance setup with a safe target window.
+
+Required private env names are:
+
+```text
+NADIKT_WINDOWS_SLICE_INVENTORY
+NADIKT_WINDOWS_SLICE_PACKAGE_ID
+NADIKT_WINDOWS_SLICE_CANDIDATE_ID
+NADIKT_WINDOWS_SLICE_BACKEND
+NADIKT_WINDOWS_SLICE_WARMUP_AUDIO
+```
+
+These variables point to controlled assets outside Git. Test output and evidence may include only safe IDs/outcome codes, never local paths or private asset names.
+
 ## Что Проверяется
 
 | Уровень | Примеры |

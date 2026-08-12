@@ -116,14 +116,14 @@ Rationale: Эта ветка должна снять главный blocker: п�
   - Logging requirements: INFO/DEBUG with safe outcome codes, duration buckets, backend/candidate/package IDs and blocker status only; never log transcripts, local paths or target names.
 
 ### Phase 4: Manual Acceptance Procedure And Evidence
-- [ ] Task 11: Document exact Windows host runbook for the controlled CLI acceptance pass.
+- [x] Task 11: Document exact Windows host runbook for the controlled CLI acceptance pass.
   - Deliverable: update docs with environment setup, private model package prerequisites, command shape, Notepad baseline procedure, failure triage and clipboard settlement instructions.
   - Expected behavior: a developer can run the same controlled scenario on Windows without guessing dependency/env names and without committing private evidence.
   - Files: `docs/getting-started.md`, `docs/testing.md`, `docs/research/windows_dictation_slice_acceptance.md`.
   - Dependency notes: depends on Tasks 4, 5, 9 and 10 so the documented command matches the real opt-in flags and package preflight.
   - Logging requirements: documentation must instruct `NADIKT_LOG_LEVEL=DEBUG` for diagnosis and explicitly forbid sensitive payloads in logs/evidence.
 
-- [ ] Task 12: Execute and record the first Windows acceptance matrix update.
+- [x] Task 12: Execute and record the first Windows acceptance matrix update.
   - Deliverable: run the controlled harness on Windows host and update `docs/research/windows_dictation_slice_acceptance.md` rows with `PASS`, `FAIL` or explicit blocker for the baseline scenarios listed in Acceptance Gate.
   - Expected behavior: at least `WDS-001` has a real result; if blocked, the blocker must identify the failing boundary (`target`, `clipboard`, `input`, `audio`, `asr_package`, `asr_load`) using safe evidence only.
   - Files: `docs/research/windows_dictation_slice_acceptance.md`.
