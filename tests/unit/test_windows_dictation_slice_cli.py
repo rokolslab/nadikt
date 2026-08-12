@@ -100,6 +100,38 @@ class WindowsDictationSliceCliTest(unittest.TestCase):
         self.assertNotIn("private-warmup", rendered)
         self.assertNotIn("SECRET", rendered)
 
+    def test_cli_prints_target_capture_wait_status_when_delay_requested(self) -> None:
+        engine = FakeEngine()
+        components = FakeComponents(FakeInsertionService(), FakeSuccessfulPipeline(), engine)
+        output = StringIO()
+
+        with redirect_stdout(output):
+            with patch.object(windows_dictation_slice.time, "sleep") as sleep:
+                with patch.object(windows_dictation_slice, "validate_model_package_binding", return_value=FakeBinding()):
+                    with patch.object(windows_dictation_slice, "build_windows_dictation_slice", return_value=components):
+                        exit_code = windows_dictation_slice.main(
+                            [
+                                "--inventory",
+                                "private-inventory.json",
+                                "--package-id",
+                                "pkg",
+                                "--candidate-id",
+                                "candidate",
+                                "--backend",
+                                "faster-whisper",
+                                "--warm-up-audio-file",
+                                "private-warmup.wav",
+                                "--target-capture-delay-seconds",
+                                "3",
+                            ]
+                        )
+
+        statuses = [json.loads(line) for line in output.getvalue().splitlines()]
+        self.assertEqual(0, exit_code)
+        self.assertEqual("target_capture_wait", statuses[1]["status"])
+        self.assertEqual("waiting_for_operator_focus", statuses[1]["outcome_code"])
+        sleep.assert_called_once_with(3.0)
+
 
 @dataclass(frozen=True)
 class FakeComponents:

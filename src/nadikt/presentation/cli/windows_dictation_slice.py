@@ -7,6 +7,7 @@ import json
 import logging
 import os
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
@@ -69,6 +70,14 @@ def main(argv: list[str] | None = None) -> int:
             enable_real_windows_facades=args.enable_real_windows_facades,
         )
         try:
+            if args.target_capture_delay_seconds > 0:
+                _print_status(
+                    "target_capture_wait",
+                    "waiting_for_operator_focus",
+                    False,
+                    delay_seconds=args.target_capture_delay_seconds,
+                )
+                time.sleep(args.target_capture_delay_seconds)
             target = components.insertion_service.capture_target()
             _print_status("target_capture", target.outcome_code, target.pending_clipboard_restore)
             if not target.success:
@@ -159,6 +168,7 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--device-id")
     parser.add_argument("--language-profile", default="ru-coding")
     parser.add_argument("--enable-real-windows-facades", action="store_true")
+    parser.add_argument("--target-capture-delay-seconds", type=float, default=0.0)
     parsed = parser.parse_args(argv)
     parsed.enable_real_windows_facades = parsed.enable_real_windows_facades or _env_flag_enabled("NADIKT_ENABLE_REAL_WINDOWS_FACADES")
     return parsed

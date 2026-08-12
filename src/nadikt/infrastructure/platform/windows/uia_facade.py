@@ -125,20 +125,21 @@ class _ComtypesFocusedElement:
         self._element = element
 
     def runtime_id_parts(self) -> tuple[int, ...]:
-        return tuple(int(part) for part in getattr(self._element, "CurrentRuntimeId"))
+        value = _current_property(self._element, "CurrentRuntimeId", 30000)
+        return tuple(int(part) for part in value)
 
     def provider_description(self) -> str | None:
-        value = getattr(self._element, "CurrentProviderDescription", None)
+        value = _current_property(self._element, "CurrentProviderDescription", 30107)
         return str(value) if value else None
 
     def is_password(self) -> bool:
-        return bool(getattr(self._element, "CurrentIsPassword"))
+        return bool(_current_property(self._element, "CurrentIsPassword", 30019))
 
     def is_available(self) -> bool:
-        return bool(getattr(self._element, "CurrentIsEnabled"))
+        return bool(_current_property(self._element, "CurrentIsEnabled", 30010))
 
     def process_id(self) -> int | None:
-        value = getattr(self._element, "CurrentProcessId", None)
+        value = _current_property(self._element, "CurrentProcessId", 30002)
         return int(value) if value else None
 
 
@@ -198,6 +199,16 @@ def _safe_bool(reader: object) -> tuple[bool, bool]:
         return True, bool(reader())
     except Exception:
         return False, False
+
+
+def _current_property(element: object, attribute_name: str, property_id: int) -> object | None:
+    value = getattr(element, attribute_name, None)
+    if value is not None:
+        return value
+    getter = getattr(element, "GetCurrentPropertyValue", None)
+    if getter is None:
+        return None
+    return getter(property_id)
 
 
 def _provider_kind(provider_description: object | None) -> str:

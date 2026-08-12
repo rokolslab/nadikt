@@ -10,7 +10,7 @@ if str(SRC) not in sys.path:
 
 from nadikt.domain.ports.insertion import TargetSafetyOutcome
 from nadikt.infrastructure.platform.windows.uia import UiaTargetSafetyProvider
-from nadikt.infrastructure.platform.windows.uia_facade import WindowsUiaFacade
+from nadikt.infrastructure.platform.windows.uia_facade import WindowsUiaFacade, _ComtypesFocusedElement
 
 
 class WindowsUiaFacadeTest(unittest.TestCase):
@@ -45,6 +45,14 @@ class WindowsUiaFacadeTest(unittest.TestCase):
         self.assertEqual(TargetSafetyOutcome.TARGET_UNAVAILABLE, result.outcome)
         self.assertFalse(result.safe_to_insert)
 
+    def test_com_property_value_fallback_can_capture_target(self) -> None:
+        facade = WindowsUiaFacade(FakeBackend(_ComtypesFocusedElement(FakeComPropertyElement())), FakeIntegrityReader(True, False))
+        provider = UiaTargetSafetyProvider(facade)
+
+        result = provider.capture_current_target()
+
+        self.assertEqual(TargetSafetyOutcome.SAFE, result.outcome)
+
 
 class FakeBackend:
     def __init__(self, element: FakeElement | None) -> None:
@@ -77,6 +85,19 @@ class FakeElement:
 
     def process_id(self) -> int:
         return 4242
+
+
+class FakeComPropertyElement:
+    _values = {
+        30000: (1, 2, 4242),
+        30002: 4242,
+        30010: True,
+        30019: False,
+        30107: "secret-window provider text",
+    }
+
+    def GetCurrentPropertyValue(self, property_id: int) -> object | None:
+        return self._values.get(property_id)
 
 
 class FakeIntegrityReader:
