@@ -70,12 +70,39 @@ class DictationPipelineTest(unittest.TestCase):
         self.assertEqual("completed", outcome.status.value)
         self.assertEqual("success", outcome.outcome_code)
 
+    def test_pipeline_does_not_insert_empty_normalized_text_and_exposes_audio_level(self) -> None:
+        events: list[str] = []
+        with tempfile.NamedTemporaryFile(suffix=".wav") as audio:
+            pipeline = DictationPipelineService(
+                FakeAudio(events, Path(audio.name), level_status=AudioLevelStatus.SILENCE),
+                FakeAsr(events, text="   "),
+                FakeNormalizer(events),
+                FakeInsertion(events, success=True),
+            )
+
+            outcome = pipeline.run_once(DictationRunOptions(_capture_options(), cleanup_audio=False))
+
+        self.assertEqual(["capture", "asr", "normalize"], events)
+        self.assertEqual("failed", outcome.status.value)
+        self.assertEqual("empty_transcript", outcome.outcome_code)
+        self.assertTrue(outcome.retained_result)
+        self.assertEqual(0, outcome.retained_text_chars)
+        self.assertEqual("silence", outcome.audio_level_status)
+
 
 class FakeAudio:
-    def __init__(self, events: list[str], audio_path: Path, *, cleanup_failure: bool = False) -> None:
+    def __init__(
+        self,
+        events: list[str],
+        audio_path: Path,
+        *,
+        cleanup_failure: bool = False,
+        level_status: AudioLevelStatus = AudioLevelStatus.NORMAL,
+    ) -> None:
         self._events = events
         self._audio_path = audio_path
         self._cleanup_failure = cleanup_failure
+        self._level_status = level_status
 
     def list_input_devices(self) -> tuple[AudioDeviceDescriptor, ...]:
         return ()
@@ -85,7 +112,7 @@ class FakeAudio:
         return AudioCaptureResult(
             segment=AsrSegmentInput("sample", 0, self._audio_path, 0.0, 1.0, options.language_profile, options.segmentation_policy_id),
             device=AudioDeviceDescriptor("device-hash", "mono-input", True),
-            level_status=AudioLevelStatus.NORMAL,
+            level_status=self._level_status,
             duration_seconds=1.0,
             sample_rate_hz=options.sample_rate_hz,
             channel_count=options.channel_count,
@@ -103,8 +130,9 @@ class FakeAudio:
 
 
 class FakeAsr:
-    def __init__(self, events: list[str]) -> None:
+    def __init__(self, events: list[str], *, text: str = " SECRET_TRANSCRIPT ") -> None:
         self._events = events
+        self._text = text
 
     def metadata(self) -> AsrModelMetadata:
         return AsrModelMetadata("pkg", "candidate", AsrBackend.FASTER_WHISPER, "model", "rev", "backend", "license", AsrCapabilities(("ru",), 30.0, True, False))
@@ -120,7 +148,7 @@ class FakeAsr:
 
     def transcribe_segment(self, segment: AsrSegmentInput, observer: object | None = None) -> AsrSegmentTranscript:
         self._events.append("asr")
-        return AsrSegmentTranscript(segment.segment_id, " SECRET_TRANSCRIPT ", 0.0, 1.0)
+        return AsrSegmentTranscript(segment.segment_id, self._text, 0.0, 1.0)
 
     def cancel(self) -> None:
         return None

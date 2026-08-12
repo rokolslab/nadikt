@@ -36,6 +36,7 @@ class DictationOutcomeCode(str, Enum):
     RECOGNITION_FAILED = "recognition_failed"
     NORMALIZATION_FAILED = "normalization_failed"
     INSERTION_FAILED = "insertion_failed"
+    EMPTY_TRANSCRIPT = "empty_transcript"
     DOUBLE_INSERTION = "double_insertion"
 
 

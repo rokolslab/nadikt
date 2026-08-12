@@ -129,12 +129,19 @@ class WindowsAudioCaptureAdapter(AudioCapturePort):
             raise
         except Exception as exc:  # pragma: no cover - exercised by Windows host smoke.
             self._cleanup_temp_path(temp_path)
+            failure_code = _capture_failure_code(exc)
             LOGGER.debug(
                 "audio.capture_once.failed",
-                extra={"adapter": "windows_sounddevice", "failure_code": AudioCaptureFailureCode.CAPTURE_FAILED.value},
+                extra={
+                    "adapter": "windows_sounddevice",
+                    "failure_code": failure_code.value,
+                    "duration_bucket": _duration_bucket(time.monotonic() - start),
+                    "sample_rate_hz": options.sample_rate_hz,
+                    "channel_count": options.channel_count,
+                },
             )
             raise AudioCaptureError(
-                AudioCaptureFailure(AudioCaptureFailureCode.CAPTURE_FAILED, "record", True, retryable=True)
+                AudioCaptureFailure(failure_code, "record", True, retryable=True)
             ) from exc
 
     def cancel(self) -> None:
@@ -193,11 +200,15 @@ class WindowsAudioCaptureAdapter(AudioCapturePort):
                 raise AudioCaptureError(
                     AudioCaptureFailure(AudioCaptureFailureCode.DEVICE_UNAVAILABLE, "device_selection", True)
                 )
+            if int(default_input) >= len(raw_devices):
+                raise AudioCaptureError(
+                    AudioCaptureFailure(AudioCaptureFailureCode.DEVICE_UNAVAILABLE, "device_selection", True)
+                )
             raw_device = raw_devices[int(default_input)]
             max_input_channels = int(raw_device.get("max_input_channels", 0))
             if max_input_channels <= 0:
                 raise AudioCaptureError(
-                    AudioCaptureFailure(AudioCaptureFailureCode.INVALID_DEVICE, "device_selection", True)
+                    AudioCaptureFailure(AudioCaptureFailureCode.DEVICE_UNAVAILABLE, "device_selection", True)
                 )
             return int(default_input), AudioDeviceDescriptor(
                 device_id=self._opaque_device_id(int(default_input), raw_device),
@@ -267,6 +278,28 @@ class WindowsAudioCaptureAdapter(AudioCapturePort):
         if max_input_channels == 1:
             return "mono-input"
         return "multi-channel-input"
+
+
+def _capture_failure_code(exc: Exception) -> AudioCaptureFailureCode:
+    marker = type(exc).__name__.lower()
+    safe_text = str(exc).lower()
+    if "permission" in marker or "permission" in safe_text or "access" in marker or "access" in safe_text:
+        return AudioCaptureFailureCode.PERMISSION_DENIED
+    if "disconnect" in marker or "disconnect" in safe_text or "unplug" in marker or "unplug" in safe_text:
+        return AudioCaptureFailureCode.DEVICE_DISCONNECTED
+    if "invalid" in marker and "device" in marker:
+        return AudioCaptureFailureCode.INVALID_DEVICE
+    if "unavailable" in marker or "unavailable" in safe_text:
+        return AudioCaptureFailureCode.DEVICE_UNAVAILABLE
+    return AudioCaptureFailureCode.CAPTURE_FAILED
+
+
+def _duration_bucket(duration_seconds: float) -> str:
+    if duration_seconds < 1.0:
+        return "lt_1s"
+    if duration_seconds < 10.0:
+        return "lt_10s"
+    return "gte_10s"
 
 
 __all__ = ["WindowsAudioCaptureAdapter"]

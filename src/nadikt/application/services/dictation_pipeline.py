@@ -91,6 +91,7 @@ class DictationRunOutcome:
     retained_text_chars: int
     segment_count: int
     duration_ms: float
+    audio_level_status: str = "unknown"
 
     def __repr__(self) -> str:
         return (
@@ -98,7 +99,8 @@ class DictationRunOutcome:
             f"status={self.status.value!r}, session_id={self.session_id!r}, "
             f"outcome_code={self.outcome_code!r}, retained_result={self.retained_result!r}, "
             f"retained_text_chars={self.retained_text_chars!r}, "
-            f"segment_count={self.segment_count!r}, duration_ms={self.duration_ms:.3f})"
+            f"segment_count={self.segment_count!r}, duration_ms={self.duration_ms:.3f}, "
+            f"audio_level_status={self.audio_level_status!r})"
         )
 
 
@@ -160,6 +162,13 @@ class DictationPipelineService:
                     "rule_scope": "deterministic-slice",
                 },
             )
+            if normalized_text == "":
+                LOGGER.debug(
+                    "dictation_pipeline.empty_transcript.safe_non_insert",
+                    extra={"text_chars": 0, "audio_level_status": capture_result.level_status.value},
+                )
+                session.fail(DictationOutcomeCode.EMPTY_TRANSCRIPT)
+                return self._outcome(session, started_at, DictationOutcomeCode.EMPTY_TRANSCRIPT.value, capture_result)
 
             session.begin_insertion()
             LOGGER.debug("dictation_pipeline.insertion.start", extra=safe_session_log_context(session))
@@ -174,10 +183,10 @@ class DictationPipelineService:
             )
             if not insertion.success:
                 session.fail(DictationOutcomeCode.INSERTION_FAILED)
-                return self._outcome(session, started_at, insertion.outcome_code)
+                return self._outcome(session, started_at, insertion.outcome_code, capture_result)
 
             session.complete_delivery()
-            return self._outcome(session, started_at, DictationOutcomeCode.SUCCESS.value)
+            return self._outcome(session, started_at, DictationOutcomeCode.SUCCESS.value, capture_result)
         except Exception:
             failure_code = self._failure_code_for_state(session)
             LOGGER.debug(
@@ -186,7 +195,7 @@ class DictationPipelineService:
             )
             if not session.is_terminal:
                 session.fail(failure_code)
-            return self._outcome(session, started_at, session.outcome_code.value if session.outcome_code else "failed")
+            return self._outcome(session, started_at, session.outcome_code.value if session.outcome_code else "failed", capture_result)
         finally:
             if capture_result is not None and options.cleanup_audio:
                 LOGGER.debug("dictation_pipeline.audio_cleanup.start", extra=safe_audio_capture_log_context(capture_result))
@@ -214,6 +223,7 @@ class DictationPipelineService:
         session: DictationSession,
         started_at: float,
         outcome_code: str,
+        capture_result: AudioCaptureResult | None = None,
     ) -> DictationRunOutcome:
         status = DictationPipelineStatus.COMPLETED
         if session.state.value == "cancelled":
@@ -228,6 +238,7 @@ class DictationPipelineService:
             retained_text_chars=session.retained_text_chars,
             segment_count=session.segment_count,
             duration_ms=(time.perf_counter() - started_at) * 1000,
+            audio_level_status=capture_result.level_status.value if capture_result else "unknown",
         )
         LOGGER.debug("dictation_pipeline.run_once.outcome", extra={"outcome": repr(outcome)})
         return outcome

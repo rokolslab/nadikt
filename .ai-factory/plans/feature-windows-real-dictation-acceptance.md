@@ -72,21 +72,21 @@ Rationale: Эта ветка должна снять главный blocker: п�
   - Logging requirements: DEBUG for validation phase/outcome, package_id, candidate_id, backend and checksum prefixes only; never log private inventory path, package root, model file path, SDK stderr, URLs or raw exception text.
 
 ### Phase 2: Controlled Composition And Capture Hardening
-- [ ] Task 5: Wire real Windows facades into the controlled slice composition behind explicit opt-in.
+- [x] Task 5: Wire real Windows facades into the controlled slice composition behind explicit opt-in.
   - Deliverable: update `build_windows_dictation_slice()` or add a narrow composition helper that injects real UIA/clipboard/input facades only on Windows and only when an explicit CLI flag/env is set, for example `--enable-real-windows-facades` or `NADIKT_ENABLE_REAL_WINDOWS_FACADES=1`.
   - Expected behavior: default fail-closed behavior remains available for tests/non-Windows; real Windows run no longer fails solely because facades are missing.
   - Files: `src/nadikt/bootstrap.py`, `src/nadikt/infrastructure/platform/windows/__init__.py`, `src/nadikt/presentation/cli/windows_dictation_slice.py`, unit tests with fake composition.
   - Dependency notes: depends on Tasks 1-4; non-Windows and no-opt-in code paths must continue to fail closed rather than importing or invoking Windows APIs.
   - Logging requirements: INFO for controlled Windows capabilities enabled/disabled by category; DEBUG for composition outcome; never log local model paths, private inventory paths or target identity.
 
-- [ ] Task 6: Harden bounded microphone capture outcomes for Windows acceptance.
+- [x] Task 6: Harden bounded microphone capture outcomes for Windows acceptance.
   - Deliverable: refine `WindowsAudioCaptureAdapter` error mapping for unavailable default mic, invalid selected device, permission/capture failure and disconnect-like failures; preserve temp cleanup behavior.
   - Expected behavior: acceptance rows `WDS-021` and `WDS-025` can record typed safe outcomes instead of generic crashes; capture remains bounded and cleans temp audio best-effort.
   - Files: `src/nadikt/infrastructure/audio/windows_capture.py`, `src/nadikt/domain/ports/audio.py` only if an existing outcome is insufficient, fake-backed tests.
   - Dependency notes: preserve the cleanup lifecycle fix: cleanup failures must not override already computed primary outcomes.
   - Logging requirements: DEBUG for capture start/complete/failure with duration bucket, sample rate, channel count and failure_code; never log audio path, device name or raw driver error text if it may include private device labels.
 
-- [ ] Task 7: Prevent empty-output insertion in the one-shot pipeline and expose safe audio-level evidence.
+- [x] Task 7: Prevent empty-output insertion in the one-shot pipeline and expose safe audio-level evidence.
   - Deliverable: ensure empty normalized ASR text is retained as a safe non-insert outcome instead of preparing clipboard/inserting empty text; carry `AudioLevelStatus` into safe diagnostics for short/silence acceptance rows.
   - Expected behavior: `WDS-022` and `WDS-023` pass with no empty insertion when normalized text is empty. If ASR hallucinates non-empty text from silence, record it as an ASR/audio acceptance blocker rather than pretending full VAD/no-speech detection exists in this slice.
   - Files: `src/nadikt/application/services/dictation_pipeline.py`, possibly `src/nadikt/domain/dictation/session.py`, `tests/unit/test_dictation_pipeline.py`.

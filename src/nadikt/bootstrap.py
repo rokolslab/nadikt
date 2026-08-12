@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+import sys
 import time
 from dataclasses import dataclass
 
@@ -28,8 +29,11 @@ from nadikt.domain.text import DeterministicTextNormalizer
 from nadikt.infrastructure.audio import WindowsAudioCaptureAdapter
 from nadikt.infrastructure.platform.windows import (
     WindowsClipboardTransactionAdapter,
+    WindowsClipboardFacade,
     WindowsInputDispatchAdapter,
+    WindowsInputFacade,
     WindowsTargetAdapter,
+    WindowsUiaFacade,
 )
 
 LOGGER = logging.getLogger(__name__)
@@ -80,20 +84,34 @@ def load_local_asr_engine(binding: ModelPackageBinding, warm_up_segment: AsrSegm
 def build_windows_dictation_slice(
     binding: ModelPackageBinding,
     warm_up_segment: AsrSegmentInput,
+    *,
+    enable_real_windows_facades: bool = False,
 ) -> WindowsDictationSliceComponents:
     """Compose the minimal Windows dictation slice with fail-closed adapters."""
 
     asr_engine = load_local_asr_engine(binding, warm_up_segment)
+    use_real_facades = enable_real_windows_facades and sys.platform == "win32"
+    LOGGER.info(
+        "bootstrap.windows_facades.configured",
+        extra={"enabled": use_real_facades, "requested": enable_real_windows_facades, "platform": "windows" if sys.platform == "win32" else "non_windows"},
+    )
+    target_facade = WindowsUiaFacade() if use_real_facades else None
+    clipboard_facade = WindowsClipboardFacade() if use_real_facades else None
+    input_facade = WindowsInputFacade() if use_real_facades else None
     insertion_service = SafeTextInsertionService(
-        target_capture=WindowsTargetAdapter(),
-        clipboard=WindowsClipboardTransactionAdapter(),
-        input_dispatch=WindowsInputDispatchAdapter(),
+        target_capture=WindowsTargetAdapter(target_facade),
+        clipboard=WindowsClipboardTransactionAdapter(clipboard_facade),
+        input_dispatch=WindowsInputDispatchAdapter(input_facade),
     )
     pipeline = DictationPipelineService(
         audio_capture=WindowsAudioCaptureAdapter(),
         asr_engine=asr_engine,
         text_normalizer=DeterministicTextNormalizer(),
         insertion_service=insertion_service,
+    )
+    LOGGER.debug(
+        "bootstrap.windows_slice.complete",
+        extra={"real_target_facade": use_real_facades, "real_clipboard_facade": use_real_facades, "real_input_facade": use_real_facades},
     )
     return WindowsDictationSliceComponents(pipeline, insertion_service, asr_engine)
 

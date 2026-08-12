@@ -33,6 +33,7 @@ def main(argv: list[str] | None = None) -> int:
             "channel_count": args.channel_count,
             "inventory_path": "<redacted>",
             "warm_up_audio_file": "<redacted>",
+            "enable_real_windows_facades": args.enable_real_windows_facades,
         },
     )
     backend = AsrBackend(args.backend)
@@ -53,7 +54,11 @@ def main(argv: list[str] | None = None) -> int:
             language_profile=args.language_profile,
             segmentation_policy_id="warm-up-non-scored.v1",
         )
-        components = build_windows_dictation_slice(binding, warm_up_segment)
+        components = build_windows_dictation_slice(
+            binding,
+            warm_up_segment,
+            enable_real_windows_facades=args.enable_real_windows_facades,
+        )
         try:
             target = components.insertion_service.capture_target()
             if not target.success:
@@ -132,7 +137,14 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--channel-count", type=int, default=1)
     parser.add_argument("--device-id")
     parser.add_argument("--language-profile", default="ru-coding")
-    return parser.parse_args(argv)
+    parser.add_argument("--enable-real-windows-facades", action="store_true")
+    parsed = parser.parse_args(argv)
+    parsed.enable_real_windows_facades = parsed.enable_real_windows_facades or _env_flag_enabled("NADIKT_ENABLE_REAL_WINDOWS_FACADES")
+    return parsed
+
+
+def _env_flag_enabled(name: str) -> bool:
+    return os.environ.get(name, "").strip().lower() in {"1", "true", "yes", "on"}
 
 
 if __name__ == "__main__":

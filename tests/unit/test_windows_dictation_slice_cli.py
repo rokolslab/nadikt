@@ -42,6 +42,32 @@ class WindowsDictationSliceCliTest(unittest.TestCase):
         self.assertEqual(1, exit_code)
         self.assertEqual(1, engine.close_count)
 
+    def test_cli_passes_real_facade_opt_in_from_env(self) -> None:
+        engine = FakeEngine()
+        components = FakeComponents(FakeInsertionService(), FakeSuccessfulPipeline(), engine)
+
+        with redirect_stdout(StringIO()):
+            with patch.dict(windows_dictation_slice.os.environ, {"NADIKT_ENABLE_REAL_WINDOWS_FACADES": "1"}):
+                with patch.object(windows_dictation_slice, "validate_model_package_binding", return_value=object()):
+                    with patch.object(windows_dictation_slice, "build_windows_dictation_slice", return_value=components) as build:
+                        exit_code = windows_dictation_slice.main(
+                            [
+                                "--inventory",
+                                "private-inventory.json",
+                                "--package-id",
+                                "pkg",
+                                "--candidate-id",
+                                "candidate",
+                                "--backend",
+                                "faster-whisper",
+                                "--warm-up-audio-file",
+                                "private-warmup.wav",
+                            ]
+                        )
+
+        self.assertEqual(0, exit_code)
+        self.assertTrue(build.call_args.kwargs["enable_real_windows_facades"])
+
 
 @dataclass(frozen=True)
 class FakeComponents:
@@ -60,6 +86,22 @@ class FakeInsertionService:
 class FakeFailingPipeline:
     def run_once(self, options: object) -> object:
         raise RuntimeError("synthetic pipeline failure")
+
+
+class FakeSuccessfulPipeline:
+    def run_once(self, options: object) -> object:
+        return FakePipelineOutcome()
+
+
+@dataclass(frozen=True)
+class FakeStatus:
+    value: str = "completed"
+
+
+@dataclass(frozen=True)
+class FakePipelineOutcome:
+    status: FakeStatus = FakeStatus()
+    outcome_code: str = "committed"
 
 
 class FakeEngine:
