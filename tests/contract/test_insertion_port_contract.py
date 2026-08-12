@@ -55,6 +55,17 @@ class InsertionPortContractTest(unittest.TestCase):
         protected = password_provider.capture_current_target()
         self.assertEqual(TargetSafetyOutcome.TARGET_PROTECTED, protected.outcome)
 
+    def test_uia_provider_fails_closed_for_unknown_provider_and_elevated_target(self) -> None:
+        unknown_provider = UiaTargetSafetyProvider(
+            CyclingFacade([UiaElementProbe((1,), "unknown", True, False, True, True, False, "proc-a")])
+        )
+        elevated_provider = UiaTargetSafetyProvider(
+            CyclingFacade([UiaElementProbe((1,), "uia", True, False, True, False, False, "proc-a")])
+        )
+
+        self.assertEqual(TargetSafetyOutcome.UNKNOWN_PROVIDER, unknown_provider.capture_current_target().outcome)
+        self.assertEqual(TargetSafetyOutcome.TARGET_ELEVATED, elevated_provider.capture_current_target().outcome)
+
 
 class CyclingFacade:
     def __init__(self, probes: list[UiaElementProbe]) -> None:

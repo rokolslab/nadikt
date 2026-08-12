@@ -45,6 +45,15 @@ def main(argv: list[str] | None = None) -> int:
             candidate_id=args.candidate_id,
             backend=backend,
         )
+        _print_status(
+            "capability_readiness",
+            "package_validated",
+            False,
+            package_id=binding.package_id,
+            candidate_id=binding.candidate_id,
+            backend=binding.backend.value,
+            real_windows_facades_requested=args.enable_real_windows_facades,
+        )
         warm_up_segment = AsrSegmentInput(
             sample_id="warm-up-non-scored",
             segment_id=-0,
@@ -61,6 +70,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         try:
             target = components.insertion_service.capture_target()
+            _print_status("target_capture", target.outcome_code, target.pending_clipboard_restore)
             if not target.success:
                 _print_status("target_capture_failed", target.outcome_code, target.pending_clipboard_restore)
                 return 2
@@ -77,7 +87,16 @@ def main(argv: list[str] | None = None) -> int:
                     )
                 )
             )
-            _print_status(outcome.status.value, outcome.outcome_code, components.insertion_service.has_pending_clipboard_restore)
+            _print_status(
+                "dictation_outcome",
+                outcome.outcome_code,
+                components.insertion_service.has_pending_clipboard_restore,
+                pipeline_status=outcome.status.value,
+                retained_result=outcome.retained_result,
+                retained_text_chars=outcome.retained_text_chars,
+                segment_count=outcome.segment_count,
+                audio_level_status=outcome.audio_level_status,
+            )
             if components.insertion_service.has_pending_clipboard_restore:
                 _settle_clipboard(components)
             return 0 if outcome.status.value == "completed" else 3
@@ -110,14 +129,16 @@ def _settle_clipboard(components: object) -> None:
     _print_status("clipboard_settled", result.outcome_code, result.pending_clipboard_restore)
 
 
-def _print_status(status: str, outcome_code: str, pending_clipboard_restore: bool) -> None:
+def _print_status(status: str, outcome_code: str, pending_clipboard_restore: bool, **extra: object) -> None:
+    payload = {
+        "status": status,
+        "outcome_code": outcome_code,
+        "pending_clipboard_restore": pending_clipboard_restore,
+    }
+    payload.update(extra)
     print(
         json.dumps(
-            {
-                "status": status,
-                "outcome_code": outcome_code,
-                "pending_clipboard_restore": pending_clipboard_restore,
-            },
+            payload,
             sort_keys=True,
         )
     )

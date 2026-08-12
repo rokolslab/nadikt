@@ -64,6 +64,29 @@ class InsertionServiceTest(unittest.TestCase):
         self.assertTrue(result.success)
         self.assertEqual(1, input_adapter.direct_count)
 
+    def test_clipboard_unsafe_fails_closed_before_dispatch(self) -> None:
+        clipboard = FakeClipboard(prepare_outcome=ClipboardOutcomeCode.CLIPBOARD_UNSAFE)
+        input_adapter = FakeInput()
+        service = SafeTextInsertionService(FakeTarget(TargetSafetyOutcome.SAFE), clipboard, input_adapter)
+        service.capture_target()
+
+        result = service.insert_text("SECRET_TEXT")
+
+        self.assertFalse(result.success)
+        self.assertEqual("clipboard_unsafe", result.outcome_code)
+        self.assertEqual(0, input_adapter.dispatch_count)
+
+    def test_modifier_unsafe_fails_closed_with_pending_restore(self) -> None:
+        input_adapter = FakeInput(outcome=InputDispatchOutcomeCode.MODIFIER_UNSAFE)
+        service = SafeTextInsertionService(FakeTarget(TargetSafetyOutcome.SAFE), FakeClipboard(), input_adapter)
+        service.capture_target()
+
+        result = service.insert_text("SECRET_TEXT")
+
+        self.assertFalse(result.success)
+        self.assertTrue(result.pending_clipboard_restore)
+        self.assertEqual("dispatch_unconfirmed", result.outcome_code)
+
 
 class FakeTarget:
     def __init__(self, revalidation_outcome: TargetSafetyOutcome) -> None:
@@ -83,7 +106,12 @@ class FakeTarget:
 
 
 class FakeClipboard:
+    def __init__(self, prepare_outcome: ClipboardOutcomeCode = ClipboardOutcomeCode.PREPARED) -> None:
+        self._prepare_outcome = prepare_outcome
+
     def prepare_text(self, token: TargetToken, text: str) -> ClipboardTransactionResult:
+        if self._prepare_outcome != ClipboardOutcomeCode.PREPARED:
+            return ClipboardTransactionResult(self._prepare_outcome)
         return ClipboardTransactionResult(ClipboardOutcomeCode.PREPARED, ClipboardSnapshot("snapshot", 1), retained_original=True)
 
     def commit(self, snapshot: ClipboardSnapshot) -> ClipboardTransactionResult:
@@ -97,14 +125,23 @@ class FakeClipboard:
 
 
 class FakeInput:
-    def __init__(self, *, confirmed: bool = True, direct_success: bool = False) -> None:
+    def __init__(
+        self,
+        *,
+        confirmed: bool = True,
+        direct_success: bool = False,
+        outcome: InputDispatchOutcomeCode | None = None,
+    ) -> None:
         self._confirmed = confirmed
         self._direct_success = direct_success
+        self._outcome = outcome
         self.dispatch_count = 0
         self.direct_count = 0
 
     def dispatch_text(self, request: InputDispatchRequest) -> InputDispatchResult:
         self.dispatch_count += 1
+        if self._outcome is not None:
+            return InputDispatchResult(self._outcome, "preflight", False)
         if self._confirmed:
             return InputDispatchResult(InputDispatchOutcomeCode.DISPATCH_CONFIRMED, "clipboard_paste", True)
         if request.permit_direct_unicode_fallback and self._direct_success:

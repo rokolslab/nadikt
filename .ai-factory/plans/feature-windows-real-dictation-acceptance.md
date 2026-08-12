@@ -94,21 +94,21 @@ Rationale: Эта ветка должна снять главный blocker: п�
   - Logging requirements: DEBUG for empty/silence-safe outcome with text_chars only; never log transcript text or audio payload.
 
 ### Phase 3: Tests And Opt-In Windows Checks
-- [ ] Task 8: Add fake-backed contract tests for real facade adapters and fail-closed policy.
+- [x] Task 8: Add fake-backed contract tests for real facade adapters and fail-closed policy.
   - Deliverable: tests that exercise safe target, password/protected target, target changed, clipboard unsafe, clipboard sequence race, modifier unsafe and dispatch failure using injected fake low-level facades where possible.
   - Expected behavior: safety outcomes are deterministic and do not require real Windows host for core policy checks.
   - Files: `tests/unit/`, `tests/contract/test_insertion_port_contract.py`, `tests/unit/test_insertion_service.py`, `tests/unit/test_windows_dictation_slice_cli.py`.
   - Dependency notes: depends on Tasks 1-7; include coverage for no-opt-in/default fail-closed composition.
   - Logging requirements: tests may assert outcome codes and redacted context only; never introduce sample transcript, clipboard payload or real window identifiers into assertions.
 
-- [ ] Task 9: Extend opt-in Windows smoke tests for controlled real-run prerequisites.
+- [x] Task 9: Extend opt-in Windows smoke tests for controlled real-run prerequisites.
   - Deliverable: expand `tests/windows/test_windows_dictation_slice_opt_in.py` or add a separate opt-in test module that validates required environment variables, Windows platform, optional dependency imports, local package validation and dry capability probes without running a full dictation unless explicitly enabled.
   - Expected behavior: `NADIKT_WINDOWS_SLICE_TESTS=1` reports missing prerequisites clearly; destructive/manual scenarios require a second explicit opt-in flag.
   - Files: `tests/windows/test_windows_dictation_slice_opt_in.py`, possibly new `tests/windows/test_windows_dictation_slice_real_smoke.py`.
   - Dependency notes: depends on Tasks 4 and 5 so smoke checks validate the real package preflight and explicit facade opt-in mechanism.
   - Logging requirements: INFO/DEBUG output may include safe config presence and backend/package IDs, never actual paths or private asset names.
 
-- [ ] Task 10: Add CLI diagnostics needed for manual acceptance without leaking private data.
+- [x] Task 10: Add CLI diagnostics needed for manual acceptance without leaking private data.
   - Deliverable: CLI prints machine-readable JSON statuses for capability readiness, target capture, capture/ASR/insert outcome and pending clipboard settlement.
   - Expected behavior: operator can copy allowed evidence fields into the acceptance matrix without exposing transcript/audio/clipboard/private paths.
   - Files: `src/nadikt/presentation/cli/windows_dictation_slice.py`, `docs/getting-started.md`, tests for JSON status shape.

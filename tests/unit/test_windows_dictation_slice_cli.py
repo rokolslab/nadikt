@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import sys
 import unittest
+import json
 from dataclasses import dataclass
 from contextlib import redirect_stdout
 from io import StringIO
@@ -22,7 +23,7 @@ class WindowsDictationSliceCliTest(unittest.TestCase):
         components = FakeComponents(FakeInsertionService(), FakeFailingPipeline(), engine)
 
         with redirect_stdout(StringIO()):
-            with patch.object(windows_dictation_slice, "validate_model_package_binding", return_value=object()):
+            with patch.object(windows_dictation_slice, "validate_model_package_binding", return_value=FakeBinding()):
                 with patch.object(windows_dictation_slice, "build_windows_dictation_slice", return_value=components):
                     exit_code = windows_dictation_slice.main(
                         [
@@ -48,7 +49,7 @@ class WindowsDictationSliceCliTest(unittest.TestCase):
 
         with redirect_stdout(StringIO()):
             with patch.dict(windows_dictation_slice.os.environ, {"NADIKT_ENABLE_REAL_WINDOWS_FACADES": "1"}):
-                with patch.object(windows_dictation_slice, "validate_model_package_binding", return_value=object()):
+                with patch.object(windows_dictation_slice, "validate_model_package_binding", return_value=FakeBinding()):
                     with patch.object(windows_dictation_slice, "build_windows_dictation_slice", return_value=components) as build:
                         exit_code = windows_dictation_slice.main(
                             [
@@ -67,6 +68,37 @@ class WindowsDictationSliceCliTest(unittest.TestCase):
 
         self.assertEqual(0, exit_code)
         self.assertTrue(build.call_args.kwargs["enable_real_windows_facades"])
+
+    def test_cli_prints_safe_machine_readable_statuses(self) -> None:
+        engine = FakeEngine()
+        components = FakeComponents(FakeInsertionService(), FakeSuccessfulPipeline(), engine)
+        output = StringIO()
+
+        with redirect_stdout(output):
+            with patch.object(windows_dictation_slice, "validate_model_package_binding", return_value=FakeBinding()):
+                with patch.object(windows_dictation_slice, "build_windows_dictation_slice", return_value=components):
+                    exit_code = windows_dictation_slice.main(
+                        [
+                            "--inventory",
+                            "private-inventory.json",
+                            "--package-id",
+                            "pkg",
+                            "--candidate-id",
+                            "candidate",
+                            "--backend",
+                            "faster-whisper",
+                            "--warm-up-audio-file",
+                            "private-warmup.wav",
+                        ]
+                    )
+
+        statuses = [json.loads(line) for line in output.getvalue().splitlines()]
+        self.assertEqual(0, exit_code)
+        self.assertEqual(["capability_readiness", "target_capture", "dictation_outcome"], [item["status"] for item in statuses])
+        rendered = output.getvalue()
+        self.assertNotIn("private-inventory", rendered)
+        self.assertNotIn("private-warmup", rendered)
+        self.assertNotIn("SECRET", rendered)
 
 
 @dataclass(frozen=True)
@@ -102,6 +134,10 @@ class FakeStatus:
 class FakePipelineOutcome:
     status: FakeStatus = FakeStatus()
     outcome_code: str = "committed"
+    retained_result: bool = False
+    retained_text_chars: int = 0
+    segment_count: int = 1
+    audio_level_status: str = "normal"
 
 
 class FakeEngine:
@@ -110,6 +146,17 @@ class FakeEngine:
 
     def close(self) -> None:
         self.close_count += 1
+
+
+@dataclass(frozen=True)
+class FakeBackend:
+    value: str = "faster-whisper"
+
+
+class FakeBinding:
+    package_id = "pkg"
+    candidate_id = "candidate"
+    backend = FakeBackend()
 
 
 if __name__ == "__main__":
